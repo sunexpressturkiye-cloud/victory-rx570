@@ -1,4 +1,4 @@
-# Old Wolf: GTA VI on PC with an old GPU (RX 580)
+# Old Wolf: GTA VI on PC with an old GPU (RX 570)
 
 **Old Wolf** is a free Windows launcher that runs your own copy of the Xbox Series version of GTA VI on a PC, tuned for older graphics cards like the **AMD Radeon RX 580 8 GB**. You click **Play**, it starts the game with the right settings.
 
@@ -20,7 +20,7 @@ It is built on **Simo's fork of [VIctory](https://github.com/Marvisak/VIctory)**
 | **Windows** | Windows 10 or 11, 64-bit |
 | **RAM** | **32 GB.** The game uses 20-23 GB. 16 GB is not enough. |
 | **Page file** | **On, on an SSD.** The game commits about 32 GB, so RAM + page file should be at least 40 GB: leave it on *System managed*, or with 16-24 GB RAM set a fixed page file of 24 GB or more. Too small a page file closes the game with an out-of-memory error. The launcher checks it. |
-| **Graphics card** | Tested on AMD Radeon RX 580 8 GB only. Other DirectX 12 cards may work, nothing promised. Keep your GPU driver up to date. |
+| **Graphics card** | Tested on AMD Radeon RX 570 8 GB only. Other DirectX 12 cards may work, nothing promised. Keep your GPU driver up to date. |
 | **Disk space** | About 2 GB free on the C: drive (shader cache + saves) |
 | **.NET 8 Desktop Runtime** | Free from Microsoft, see step 2 |
 
