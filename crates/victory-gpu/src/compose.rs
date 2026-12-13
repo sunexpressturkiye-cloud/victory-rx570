@@ -57,6 +57,7 @@ float4 ps(V v) : SV_Target {
         uint sw, sh;
         scene.GetDimensions(sw, sh);
         float2 px = 1.0 / max(float2(sw, sh), 1.0);
+        float3 bil = s.rgb;
         s.rgb = catmull_rom(v.uv, float2(sw, sh));
         // Authentic 9-tap (3x3) AMD FidelityFX CAS:
         // a b c
@@ -85,6 +86,11 @@ float4 ps(V v) : SV_Target {
         float peak = -1.0 / lerp(8.0, 4.5, t);
         float3 w = amp * peak * saturate(sharpen * 1.25);
         s.rgb = saturate((e + (b + d + f + h) * w) / (1.0 + 4.0 * w));
+        // Anti-ringing: bicubic + sharpening overshoot is clamped to the range of
+        // the surrounding source pixels, so edges get crisp without light halos.
+        float3 ring_lo = min(min(min(a, c), min(g, i)), min(min(b, d), min(min(f, h), bil)));
+        float3 ring_hi = max(max(max(a, c), max(g, i)), max(max(b, d), max(max(f, h), bil)));
+        s.rgb = clamp(s.rgb, ring_lo, ring_hi);
     }
     float4 o = over.SampleLevel(smooth_, v.uv, 0);
     return float4(saturate(o.rgb + s.rgb * (1 - saturate(o.a))), 1);
@@ -122,7 +128,7 @@ fn sharpen_constant() -> u32 {
     }
     static SHARP: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *SHARP.get_or_init(|| {
-        let sharp = parse_sharpen(&std::env::var("VICTORY_SHARPEN").unwrap_or_else(|_| "0.8".into()));
+        let sharp = parse_sharpen(&std::env::var("VICTORY_SHARPEN").unwrap_or_else(|_| "1.0".into()));
         if sharp > 0.0 {
             tracing::info!(sharp, "display composer CAS 9-tap sharpening active (VICTORY_SHARPEN)");
         }
