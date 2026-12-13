@@ -27,6 +27,29 @@ V vs(uint id : SV_VertexID) {
     v.at = float4(v.uv * float2(2, -2) + float2(-1, 1), 0, 1);
     return v;
 }
+// Catmull-Rom bicubic in 5 bilinear taps (Jimenez / Filmic SMAA T2x). Much
+// sharper than plain bilinear when the scene is upscaled (FSR ultra
+// performance, 720p -> window) and only ~5 fetches instead of 16.
+float3 catmull_rom(float2 uv, float2 size) {
+    float2 pos = uv * size;
+    float2 c = floor(pos - 0.5) + 0.5;
+    float2 f = pos - c;
+    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    float2 w3 = f * f * (-0.5 + 0.5 * f);
+    float2 w12 = w1 + w2;
+    float2 t0 = (c - 1.0) / size;
+    float2 t3 = (c + 2.0) / size;
+    float2 t12 = (c + w2 / w12) / size;
+    float3 r = scene.SampleLevel(smooth_, float2(t12.x, t0.y), 0).rgb * (w12.x * w0.y)
+             + scene.SampleLevel(smooth_, float2(t0.x, t12.y), 0).rgb * (w0.x * w12.y)
+             + scene.SampleLevel(smooth_, float2(t12.x, t12.y), 0).rgb * (w12.x * w12.y)
+             + scene.SampleLevel(smooth_, float2(t3.x, t12.y), 0).rgb * (w3.x * w12.y)
+             + scene.SampleLevel(smooth_, float2(t12.x, t3.y), 0).rgb * (w12.x * w3.y);
+    float wsum = (w12.x * w0.y) + (w0.x * w12.y) + (w12.x * w12.y) + (w3.x * w12.y) + (w12.x * w3.y);
+    return max(r / wsum, 0.0);
+}
 [RootSignature(RS)]
 float4 ps(V v) : SV_Target {
     float4 s = scene.SampleLevel(smooth_, v.uv, 0);
@@ -34,6 +57,7 @@ float4 ps(V v) : SV_Target {
         uint sw, sh;
         scene.GetDimensions(sw, sh);
         float2 px = 1.0 / max(float2(sw, sh), 1.0);
+        s.rgb = catmull_rom(v.uv, float2(sw, sh));
         // Authentic 9-tap (3x3) AMD FidelityFX CAS:
         // a b c
         // d e f
@@ -98,7 +122,7 @@ fn sharpen_constant() -> u32 {
     }
     static SHARP: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *SHARP.get_or_init(|| {
-        let sharp = parse_sharpen(&std::env::var("VICTORY_SHARPEN").unwrap_or_default());
+        let sharp = parse_sharpen(&std::env::var("VICTORY_SHARPEN").unwrap_or_else(|_| "0.8".into()));
         if sharp > 0.0 {
             tracing::info!(sharp, "display composer CAS 9-tap sharpening active (VICTORY_SHARPEN)");
         }
